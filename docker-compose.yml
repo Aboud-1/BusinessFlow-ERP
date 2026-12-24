@@ -1,0 +1,35 @@
+# Usage:  ./scripts/gen-secrets.sh > .env   &&   docker compose up --build
+# Secrets come from .env (git-ignored). Put TLS termination (HTTPS) in front for real deployments.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/gen-secrets.sh}
+      BF_OWNER_PASSWORD: ${BF_OWNER_PASSWORD:?}
+      BF_APP_PASSWORD: ${BF_APP_PASSWORD:?}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/init-roles.sh:/docker-entrypoint-initdb.d/10-init-roles.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      retries: 10
+  backend:
+    build: ./backend
+    depends_on: { db: { condition: service_healthy } }
+    environment:
+      DATABASE_URL: postgresql+psycopg://bf_app:${BF_APP_PASSWORD}@db:5432/businessflow
+      MIGRATION_DATABASE_URL: postgresql+psycopg://bf_owner:${BF_OWNER_PASSWORD}@db:5432/businessflow
+      JWT_SECRET: ${JWT_SECRET:?}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@example.com}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?}
+      ENVIRONMENT: ${ENVIRONMENT:-production}
+      DEMO_MODE: ${DEMO_MODE:-false}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://localhost}
+  frontend:
+    build: ./frontend
+    depends_on: [backend]
+    ports: ["8080:80"]
+volumes:
+  pgdata:
