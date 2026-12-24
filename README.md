@@ -294,4 +294,4 @@ BusinessFlow_ERP/
 ├── docker-compose.yml
 └── README.md
 ```
-
+![BusinessFlow ERP Dashboard](dashboard.png)
